@@ -1,0 +1,7 @@
+node_modules/
+dist/
+target/
+.vite/
+*.log
+.idea/
+backend/src/main/resources/static/
