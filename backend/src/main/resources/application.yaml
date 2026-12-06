@@ -1,0 +1,8 @@
+spring:
+  application:
+    name: whiteboard-backend
+
+server:
+  port: ${PORT:8080}
+  address: 0.0.0.0
+  forward-headers-strategy: framework
