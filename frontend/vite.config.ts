@@ -12,7 +12,7 @@ export default defineConfig({
   },
   build: {
     // кладём готовый UI прямо в ресурсы Spring: один процесс = сайт + WebSocket
-    outDir: '../../../PROGRAMMINGJAVA/PROJECTBOARD20261125/src/main/resources/static',
+    outDir: process.env.BOARD_STATIC_DIR || '../../../PROGRAMMINGJAVA/PROJECTBOARD20261125/src/main/resources/static',
     // java -- \PROGRAMMING\PROGRAMMINGJAVA\PROJECTBOARD20261125\src\main\resources\static
     // node -- \PROGRAMMING\PROGRAMMINGNODEJS\PROJECTBOARD20261125\whiteboard-frontend
     emptyOutDir: true,
