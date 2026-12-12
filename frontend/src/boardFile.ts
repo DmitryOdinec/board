@@ -8,7 +8,7 @@ export interface BoardFile {
 export type SaveResult = 'picked' | 'downloaded' | 'cancelled';
 
 const TOOLS: string[] = [
-  'pen', 'marker', 'eraser', 'line', 'rect', 'ellipse', 'hand',
+  'pen', 'marker', 'eraser', 'line', 'dashLine', 'rect', 'ellipse', 'hand',
   'triangle', 'parallelogram',
   'box', 'cylinder', 'cone', 'pyramid', 'sphere',
   'triPyramid', 'hexPyramid',
@@ -64,8 +64,19 @@ export async function saveBoardToFile(strokes: Stroke[], view: BoardView): Promi
   return 'downloaded';
 }
 
+//хелпер для обрезки лишних пробелов
+const normalize = (v: any): any => {
+  if (Array.isArray(v)) return v.map(normalize);
+  if (v && typeof v === 'object') {
+    const out: Record<string, any> = {};
+    for (const [k, val] of Object.entries(v)) out[k.trim()] = normalize(val);
+    return out;
+  }
+  return typeof v === 'string' ? v.trim() : v;
+};
+
 export async function readBoardFile(file: File): Promise<BoardFile> {
-  const data = JSON.parse(await file.text());
+  const data = normalize(JSON.parse(await file.text()));
   if (!data || data.format !== 'whiteboard-board' || !Array.isArray(data.strokes)) {
     throw new Error('bad format');
   }

@@ -17,8 +17,9 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
     @Bean
     public ServletServerContainerFactoryBean createWebSocketContainer() {
         ServletServerContainerFactoryBean container = new ServletServerContainerFactoryBean();
-        container.setMaxTextMessageBufferSize(1024 * 1024);
-        container.setMaxBinaryMessageBufferSize(1024 * 1024);
+        container.setMaxTextMessageBufferSize(8 * 1024 * 1024);
+        container.setMaxBinaryMessageBufferSize(8 * 1024 * 1024);
+        container.setMaxSessionIdleTimeout(600_000L);   // 10 минут простоя
         return container;
     }
 
@@ -39,8 +40,8 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
     // Лимиты STOMP-транспорта: входящие сообщения, очередь отправки, время отправки.
     @Override
     public void configureWebSocketTransport(WebSocketTransportRegistration registry) {
-        registry.setMessageSizeLimit(1024 * 1024);
-        registry.setSendBufferSizeLimit(1024 * 1024);
-        registry.setSendTimeLimit(20 * 1000);
+        registry.setMessageSizeLimit(8 * 1024 * 1024);
+        registry.setSendBufferSizeLimit(8 * 1024 * 1024);
+        registry.setSendTimeLimit(30 * 1000);
     }
 }

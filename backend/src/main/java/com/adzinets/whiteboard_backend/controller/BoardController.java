@@ -26,8 +26,7 @@ public class BoardController {
     }
 
     @MessageMapping("/draw")
-    //@SendTo("/topic/board")
-    public void /*ServerMessage*/ draw(DrawMessage message) {
+    public void draw(DrawMessage message) {
         state.add(message);
         //return new ServerMessage("stroke", message);
         send("stroke", message);
@@ -62,9 +61,13 @@ public class BoardController {
 
     @MessageMapping("/load")
     public void load(@Payload LoadMessage m) {
-        state.load(m.strokes());
-        send("snapshot", state.snapshot());
-        send("history", state.history());
+        try {
+            state.load(m.strokes());
+            send("snapshot", state.snapshot());
+            send("history", state.history());
+        } catch(Exception ex) {
+            System.err.println("\n [x] load file::" + ex);
+        }
     }
 
     @MessageMapping("/sync")

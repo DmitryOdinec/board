@@ -5,7 +5,7 @@ import { isShape } from './types';
 import { copyText, uid, wsUrl } from './net';
 import { saveBoardToFile, readBoardFile } from './boardFile';
 
-const BUILD = 'v22';
+const BUILD = 'v27';
 
 const SWATCHES = ['#f2f7f4', '#ffd166', '#35d0ba', '#ff5d8f', '#4cc9f0', '#8ac926', '#ef476f', '#22332c'];
 
@@ -22,6 +22,7 @@ const TOOLS: { id: Tool; label: string; icon: string; key: string }[] = [
   { id: 'marker',           label: 'Маркер',          icon: '🖍️', key: 'M' },
   { id: 'eraser',           label: 'Ластик',          icon: '🧽', key: 'E' },
   { id: 'line',             label: 'Линия',           icon: '╱',  key: 'L' },
+  { id: 'dashLine',         label: 'Пунктир',         icon: '┈', key: 'D' },
   { id: 'rect',             label: 'Прямоугольник',   icon: '▭',  key: 'R' },
   { id: 'ellipse',          label: 'Эллипс',          icon: '◯',  key: 'O' },
   { id: 'triangle',         label: 'Треугольник',     icon: '△', key: 'T' },
@@ -31,12 +32,12 @@ const TOOLS: { id: Tool; label: string; icon: string; key: string }[] = [
   { id: 'cone',             label: 'Конус',           icon: '',   key: 'C' },
   { id: 'pyramid',          label: 'Пирамида',        icon: '',   key: 'Y' },
   { id: 'sphere',           label: 'Шар',             icon: '',   key: 'S' },
-  { id: 'triPyramid',       label: 'Пирамида (треуг.)', icon: '', key: '5' },
-  { id: 'hexPyramid',       label: 'Пирамида (шест.)',  icon: '', key: '6' },
-  { id: 'obliqueCone',      label: 'Накл. конус',          icon: '', key: '1' },
-  { id: 'obliqueBox',       label: 'Накл. параллелепипед', icon: '', key: '2' },
-  { id: 'obliqueCylinder',  label: 'Накл. цилиндр',        icon: '', key: '3' },
-  { id: 'obliquePyramid',   label: 'Накл. пирамида',       icon: '', key: '4' },
+  { id: 'triPyramid',       label: 'Пирамида (треуг.)',     icon: '', key: '5' },
+  { id: 'hexPyramid',       label: 'Пирамида (шест.)',      icon: '', key: '6' },
+  { id: 'obliqueCone',      label: 'Накл. конус',           icon: '', key: '1' },
+  { id: 'obliqueBox',       label: 'Накл. параллелепипед',  icon: '', key: '2' },
+  { id: 'obliqueCylinder',  label: 'Накл. цилиндр',         icon: '', key: '3' },
+  { id: 'obliquePyramid',   label: 'Накл. пирамида',        icon: '', key: '4' },
   { id: 'label',            label: 'Точка с подписью',      icon: '', key: 'N' },
   { id: 'hand',             label: 'Рука',            icon: '✋', key: 'H' },
 ];
@@ -48,6 +49,8 @@ const SOLIDS = new Set<Tool>([
 ]);
 
 const SVG_ICONS = new Set<Tool>([...SOLIDS, 'label']);
+
+const LINE_TOOLS: Tool[] = ['line', 'dashLine'];
 
 const FLAT: Tool[] = ['triangle', 'rect', 'ellipse', 'parallelogram'];
 
@@ -138,6 +141,7 @@ export default function Board({ name, role }: { name: string; role: Role }) {
   const offsetRef = useRef({ x: 0, y: 0 });
   const panRef = useRef<{ sx: number; sy: number; ox: number; oy: number } | null>(null);
   const eraserCursorRef = useRef<HTMLDivElement | null>(null);
+  const pendingLoadRef = useRef<{ strokes: Stroke[] } | null>(null);
 
   const [connected, setConnected] = useState(false);
   const [tool, setTool] = useState<Tool>('pen');
@@ -165,6 +169,10 @@ export default function Board({ name, role }: { name: string; role: Role }) {
   const [obliqueMenu, setObliqueMenu] = useState(false);
   const [obliquePos, setObliquePos] = useState<{ top: number; left: number } | null>(null);
   const obliqueRef = useRef<HTMLDivElement | null>(null);
+  const [lineTool, setLineTool] = useState<Tool>('line');
+  const [lineMenu, setLineMenu] = useState(false);
+  const [linePos, setLinePos] = useState<{ top: number; left: number } | null>(null);
+  const lineRef = useRef<HTMLDivElement | null>(null);
 
   const viewRef = useRef({ zoom, grid, theme });
   viewRef.current = { zoom, grid, theme };
@@ -356,6 +364,13 @@ export default function Board({ name, role }: { name: string; role: Role }) {
       const W = x1 - x0, cx = (x0 + x1) / 2;
       ctx.beginPath();
       if (s.tool === 'line') { ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); }
+      else if (s.tool === 'dashLine') {
+        ctx.setLineDash([10, 6]);
+        ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        return;
+      }
       else if (s.tool === 'rect') ctx.rect(x0, y0, W, y1 - y0);
       else if (s.tool === 'triangle') { ctx.moveTo(cx, y0); ctx.lineTo(x0, y1); ctx.lineTo(x1, y1); ctx.closePath(); }
       else if (s.tool === 'parallelogram') {
@@ -448,6 +463,7 @@ export default function Board({ name, role }: { name: string; role: Role }) {
         client.subscribe('/topic/board', (m) => {
           const msg: ServerMsg = JSON.parse(m.body);
           if (msg.type === 'snapshot') {
+            if (pendingLoadRef.current) return;   // наша загрузка ещё не отправлена — чужой snapshot не принимаем
             const incoming = msg.payload as Stroke[];
             const active = activeRef.current;
             strokesRef.current = incoming;
@@ -470,6 +486,10 @@ export default function Board({ name, role }: { name: string; role: Role }) {
             redraw();
           }
         });
+        if (pendingLoadRef.current) {
+          client.publish({ destination: '/app/load', body: JSON.stringify(pendingLoadRef.current) });
+          pendingLoadRef.current = null;
+        }
         client.publish({ destination: '/app/join', body: JSON.stringify({ name, role }) });
         client.publish({ destination: '/app/sync', body: '{}' });
       },
@@ -520,22 +540,27 @@ export default function Board({ name, role }: { name: string; role: Role }) {
   useEffect(() => { if (OBLIQUE_SOLIDS.includes(tool)) setObliqueTool(tool); }, [tool]);
 
   useEffect(() => {
-    if (!flatMenu && !solidMenu && !obliqueMenu) return;
+    if (!flatMenu && !solidMenu && !obliqueMenu && !lineMenu) return;
     const onDown = (e: MouseEvent) => {
       const t = e.target as Node;
       if (flatMenu && splitRef.current && !splitRef.current.contains(t)) setFlatMenu(false);
       if (solidMenu && solidRef.current && !solidRef.current.contains(t)) setSolidMenu(false);
       if (obliqueMenu && obliqueRef.current && !obliqueRef.current.contains(t)) setObliqueMenu(false);
+      if (lineMenu && lineRef.current && !lineRef.current.contains(t)) setLineMenu(false);
     };
     document.addEventListener('mousedown', onDown);
     return () => document.removeEventListener('mousedown', onDown);
-  }, [flatMenu, solidMenu, obliqueMenu]);
+  }, [flatMenu, solidMenu, obliqueMenu, lineMenu]);
 
   useEffect(() => {
-    const onResize = () => { setFlatMenu(false); setSolidMenu(false); setObliqueMenu(false); };
+    const onResize = () => { setFlatMenu(false); setSolidMenu(false); setObliqueMenu(false); setLineMenu(false); };
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
   }, []);
+
+  //синхронизация с хоткеем D:
+  useEffect(() => { if (LINE_TOOLS.includes(tool)) setLineTool(tool); }, [tool]);
+
 
 
   const toWorld = (e: React.PointerEvent): Point => {
@@ -644,7 +669,15 @@ export default function Board({ name, role }: { name: string; role: Role }) {
     if (!f) return;
     try {
       const bf = await readBoardFile(f);
-      clientRef.current?.publish({ destination: '/app/load', body: JSON.stringify({ strokes: bf.strokes }) });
+      strokesRef.current = bf.strokes;          // применяем локально СРАЗУ, независимо от связи
+      redraw();
+      const payload = { strokes: bf.strokes };
+      if (clientRef.current?.connected) {
+        clientRef.current.publish({ destination: '/app/load', body: JSON.stringify(payload) });
+        pendingLoadRef.current = null;
+      } else {
+        pendingLoadRef.current = payload;       // связь вернётся — отправим из onConnect
+      }
       if (bf.view.theme in THEMES) setTheme(bf.view.theme as ThemeKey);
       setGrid(bf.view.grid);
       say('Доска открыта из файла — undo вернёт прежнюю');
@@ -721,7 +754,7 @@ export default function Board({ name, role }: { name: string; role: Role }) {
             </button>
 
             {TOOLS.filter((t) =>
-              t.id !== 'hand' &&
+              t.id !== 'hand' && t.id !== 'line' && t.id !== 'dashLine' &&
               !FLAT.includes(t.id) && !STRAIGHT_SOLIDS.includes(t.id) && !OBLIQUE_SOLIDS.includes(t.id),
             ).map((t) => (
               <Fragment key={t.id}>
@@ -731,8 +764,40 @@ export default function Board({ name, role }: { name: string; role: Role }) {
                   <span className="tool-label">{t.label}</span>
                 </button>
 
-                {t.id === 'line' && (
+                {t.id === 'eraser' && (
                   <>
+                    {/* линия: сплошная / пунктирная */}
+                    <div className="split" ref={lineRef}>
+                      <button className={LINE_TOOLS.includes(tool) ? 'tool on' : 'tool'}
+                              onClick={() => setTool(lineTool)}
+                              title={`${TOOLS.find((x) => x.id === lineTool)!.label} (${TOOLS.find((x) => x.id === lineTool)!.key})`}>
+                        <span className="tool-ico">{TOOLS.find((x) => x.id === lineTool)!.icon}</span>
+                        <span className="tool-label">{TOOLS.find((x) => x.id === lineTool)!.label}</span>
+                      </button>
+                      <button className={lineMenu ? 'caret on' : 'caret'}
+                              onClick={() => {
+                                if (lineMenu) { setLineMenu(false); return; }
+                                const r = lineRef.current!.getBoundingClientRect();
+                                setLinePos({ top: r.bottom + 6, left: r.left });
+                                setLineMenu(true);
+                              }}
+                              title="Выбрать тип линии">▾</button>
+                      {lineMenu && linePos && (
+                        <div className="menu" style={{ top: linePos.top, left: linePos.left }}>
+                          {LINE_TOOLS.map((id) => {
+                            const m = TOOLS.find((x) => x.id === id)!;
+                            return (
+                              <button key={id}
+                                      className={lineTool === id ? 'menu-item on' : 'menu-item'}
+                                      onClick={() => { setLineTool(id); setTool(id); setLineMenu(false); }}>
+                                <span className="menu-ico">{m.icon}</span>{m.label}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+
                     {/* плоские фигуры */}
                     <div className="split" ref={splitRef}>
                       <button className={FLAT.includes(tool) ? 'tool on' : 'tool'}

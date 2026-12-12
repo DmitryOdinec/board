@@ -1,7 +1,7 @@
 export type Role = 'student' | 'tutor';
 
 export type Tool =
-  | 'pen' | 'marker' | 'eraser' | 'line' | 'rect' | 'ellipse' | 'hand'
+  | 'pen' | 'marker' | 'eraser' | 'line' | 'dashLine' | 'rect' | 'ellipse' | 'hand'
   | 'triangle' | 'parallelogram'
   | 'box' | 'cylinder' | 'cone' | 'pyramid' | 'sphere'
   | 'triPyramid' | 'hexPyramid'
@@ -34,7 +34,7 @@ export interface ServerMsg {
 }
 
 export const isShape = (t: Tool) =>
-  ['line', 'rect', 'ellipse', 'triangle', 'parallelogram',
+  ['line', 'dashLine', 'rect', 'ellipse', 'triangle', 'parallelogram',
    'box', 'cylinder', 'cone', 'pyramid', 'sphere',
    'triPyramid', 'hexPyramid',
    'obliqueCone', 'obliqueBox', 'obliqueCylinder', 'obliquePyramid'].includes(t);

@@ -18,7 +18,7 @@ public class BoardState {
     private final Map<String, Participant> participants = new LinkedHashMap<>();
 
     public static boolean isShape(String t) {
-        return "line".equals(t) || "rect".equals(t) || "ellipse".equals(t)
+        return "line".equals(t) || "dashLine".equals(t) || "rect".equals(t) || "ellipse".equals(t)
                 || "triangle".equals(t) || "parallelogram".equals(t)
                 || "box".equals(t) || "cylinder".equals(t) || "cone".equals(t)
                 || "pyramid".equals(t) || "sphere".equals(t)
