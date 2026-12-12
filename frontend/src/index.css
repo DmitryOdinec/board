@@ -138,16 +138,29 @@ button:focus-visible, input:focus-visible, select:focus-visible {
 .chip.dim { opacity: .7; }
 
 /* ---------- панель ---------- */
+/* заменить правило .toolbar целиком */
 .toolbar {
-  display: flex; 
-  z-index: 100;
-  gap: 18px; 
-  align-items: flex-end; 
-  padding: 12px 16px;
-  overflow-x: auto; 
-  background: var(--surface); 
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 16px 12px;
   border-bottom: 1px solid var(--line);
+  background: var(--overlay);
 }
+
+.toolbar-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 18px;
+  overflow-x: auto;
+  padding-bottom: 6px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(53, 208, 186, .45) rgba(242, 247, 244, .05);
+}
+.toolbar-row::-webkit-scrollbar { height: 6px; }
+.toolbar-row::-webkit-scrollbar-track { background: rgba(242, 247, 244, .05); border-radius: 3px; }
+.toolbar-row::-webkit-scrollbar-thumb { background: rgba(53, 208, 186, .35); border-radius: 3px; }
+.toolbar-row::-webkit-scrollbar-thumb:hover { background: rgba(53, 208, 186, .6); }
 
 .group { display: flex; flex-direction: column; gap: 6px; flex: 0 0 auto; }
 .glabel { font-size: 11px; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
@@ -235,6 +248,36 @@ input[type="range"] { accent-color: var(--teal); width: 130px; }
 .menu-item:hover { background: rgba(242, 247, 244, .08); }
 .menu-item.on { background: rgba(53, 208, 186, .15); color: var(--teal); }
 .menu-ico { width: 20px; text-align: center; }
+
+.ghost.arm {
+  background: rgba(255, 209, 102, .16);
+  border-color: #ffd166;
+  color: #ffd166;
+  box-shadow: 0 0 0 3px rgba(255, 209, 102, .12);
+}
+
+.focus-pulse {
+  position: absolute;
+  width: 18px; height: 18px;
+  margin: -9px 0 0 -9px;
+  border-radius: 50%;
+  pointer-events: none;
+  border: 2px solid #35d0ba;
+  animation: pulse-ring .9s ease-out forwards;
+  z-index: 30;
+}
+.focus-pulse::after {
+  content: '';
+  position: absolute; inset: -2px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 209, 102, .85);
+  opacity: 0;
+  animation: pulse-ring .9s .12s ease-out forwards;
+}
+@keyframes pulse-ring {
+  0%   { transform: scale(.4); opacity: 1; }
+  100% { transform: scale(7);  opacity: 0; }
+}
 
 /* ---------- холст ---------- */
 .canvas-wrap { position: relative; flex: 1; min-height: 0; }

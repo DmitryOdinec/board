@@ -9,6 +9,8 @@ import org.springframework.messaging.simp.SimpMessageHeaderAccessor;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Controller;
 
+import java.util.Map;
+
 @Controller
 @RequiredArgsConstructor
 public class BoardController {
@@ -75,5 +77,15 @@ public class BoardController {
         send("snapshot", state.snapshot());
         send("history", state.history());
         send("presence", state.presence());
+    }
+
+    @MessageMapping("/focus")
+    public void focus(@Payload Map<String, Object> payload) {
+        ws.convertAndSend("/topic/board", Map.of("type", "focus", "payload", payload));
+    }
+
+    @MessageMapping("/tutorview")
+    public void tutorView(@Payload Map<String, Object> payload) {
+        ws.convertAndSend("/topic/board", Map.of("type", "tutorview", "payload", payload));
     }
 }
