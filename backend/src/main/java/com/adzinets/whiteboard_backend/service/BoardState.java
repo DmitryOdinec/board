@@ -22,6 +22,7 @@ public class BoardState {
                 || "triangle".equals(t) || "parallelogram".equals(t)
                 || "box".equals(t) || "cylinder".equals(t) || "cone".equals(t)
                 || "pyramid".equals(t) || "sphere".equals(t)
+                || "triPyramid".equals(t) || "hexPyramid".equals(t)
                 || "obliqueCone".equals(t) || "obliqueBox".equals(t)
                 || "obliqueCylinder".equals(t) || "obliquePyramid".equals(t);
     }

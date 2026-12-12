@@ -11,6 +11,7 @@ const TOOLS: string[] = [
   'pen', 'marker', 'eraser', 'line', 'rect', 'ellipse', 'hand',
   'triangle', 'parallelogram',
   'box', 'cylinder', 'cone', 'pyramid', 'sphere',
+  'triPyramid', 'hexPyramid',
   'obliqueCone', 'obliqueBox', 'obliqueCylinder', 'obliquePyramid',
   'label',
 ];

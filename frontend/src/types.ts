@@ -4,6 +4,7 @@ export type Tool =
   | 'pen' | 'marker' | 'eraser' | 'line' | 'rect' | 'ellipse' | 'hand'
   | 'triangle' | 'parallelogram'
   | 'box' | 'cylinder' | 'cone' | 'pyramid' | 'sphere'
+  | 'triPyramid' | 'hexPyramid'
   | 'obliqueCone' | 'obliqueBox' | 'obliqueCylinder' | 'obliquePyramid'
   | 'label';
 
@@ -35,4 +36,5 @@ export interface ServerMsg {
 export const isShape = (t: Tool) =>
   ['line', 'rect', 'ellipse', 'triangle', 'parallelogram',
    'box', 'cylinder', 'cone', 'pyramid', 'sphere',
+   'triPyramid', 'hexPyramid',
    'obliqueCone', 'obliqueBox', 'obliqueCylinder', 'obliquePyramid'].includes(t);

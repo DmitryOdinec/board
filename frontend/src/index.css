@@ -107,7 +107,13 @@ button:focus-visible, input:focus-visible, select:focus-visible {
 .join-hint { margin: 12px 0 0; font-size: 12px; color: var(--muted); line-height: 1.5; }
 
 /* ---------- каркас ---------- */
-.shell { height: 100%; display: flex; flex-direction: column; }
+.shell { 
+  height: 100%; 
+  display: flex; 
+  flex-direction: column; 
+  position: relative;
+}
+
 .top {
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
   padding: 10px 16px; background: var(--surface); border-bottom: 1px solid var(--line);
@@ -133,9 +139,16 @@ button:focus-visible, input:focus-visible, select:focus-visible {
 
 /* ---------- панель ---------- */
 .toolbar {
-  display: flex; gap: 18px; align-items: flex-end; padding: 12px 16px;
-  overflow-x: auto; background: var(--surface); border-bottom: 1px solid var(--line);
+  display: flex; 
+  z-index: 100;
+  gap: 18px; 
+  align-items: flex-end; 
+  padding: 12px 16px;
+  overflow-x: auto; 
+  background: var(--surface); 
+  border-bottom: 1px solid var(--line);
 }
+
 .group { display: flex; flex-direction: column; gap: 6px; flex: 0 0 auto; }
 .glabel { font-size: 11px; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
 .row { display: flex; align-items: center; gap: 6px; }
@@ -145,6 +158,8 @@ button:focus-visible, input:focus-visible, select:focus-visible {
   padding: 8px 8px; border-radius: 11px; border: 1px solid var(--line);
   background: var(--overlay); color: var(--muted); cursor: pointer;
 }
+.tool:disabled { opacity: .35; cursor: default; }
+.tool:disabled:hover { border-color: var(--line); }
 .tool-ico { font-size: 16px; line-height: 1; }
 .tool-label { font-size: 11px; }
 .tool.on { border-color: var(--yellow); color: var(--chalk); background: linear-gradient(180deg, rgba(255, 209, 102, .18), var(--overlay)); box-shadow: 0 0 0 2px rgba(255, 209, 102, .25); }
@@ -185,6 +200,41 @@ input[type="range"] { accent-color: var(--teal); width: 130px; }
   font-size: 13px; font-family: inherit;
 }
 .label-input:focus { border-color: var(--teal); outline: none; }
+
+.split { position: relative; display: inline-flex; align-items: stretch; }
+.split > .tool { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+
+.caret {
+  border: 1px solid var(--line); border-left: none;
+  background: var(--overlay); color: var(--chalk);
+  border-radius: 0 10px 10px 0; padding: 0 7px; cursor: pointer; font-size: 10px;
+}
+.caret:hover { border-color: var(--teal); color: var(--teal); }
+.caret.on { background: rgba(53, 208, 186, .15); color: var(--teal); }
+
+.menu {
+  position: fixed; 
+  /*top: calc(100% + 6px); 
+  left: 0; */
+  z-index: 1000;
+  display: flex; 
+  flex-direction: column; 
+  min-width: 180px;
+  background: var(--overlay); 
+  border: 1px solid var(--line); 
+  border-radius: 12px;
+  padding: 6px; 
+  box-shadow: 0 14px 34px rgba(0, 0, 0, .5);
+}
+.menu-item {
+  display: flex; align-items: center; gap: 10px;
+  padding: 8px 10px; border: none; border-radius: 8px;
+  background: transparent; color: var(--chalk);
+  font-size: 13px; font-family: inherit; cursor: pointer; text-align: left;
+}
+.menu-item:hover { background: rgba(242, 247, 244, .08); }
+.menu-item.on { background: rgba(53, 208, 186, .15); color: var(--teal); }
+.menu-ico { width: 20px; text-align: center; }
 
 /* ---------- холст ---------- */
 .canvas-wrap { position: relative; flex: 1; min-height: 0; }

@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { Client } from '@stomp/stompjs';
 import type { DrawMsg, History, Participant, Point, Role, ServerMsg, Stroke, Tool } from './types';
 import { isShape } from './types';
 import { copyText, uid, wsUrl } from './net';
 import { saveBoardToFile, readBoardFile } from './boardFile';
 
-const BUILD = 'v14';
+const BUILD = 'v22';
 
 const SWATCHES = ['#f2f7f4', '#ffd166', '#35d0ba', '#ff5d8f', '#4cc9f0', '#8ac926', '#ef476f', '#22332c'];
 
@@ -31,6 +31,8 @@ const TOOLS: { id: Tool; label: string; icon: string; key: string }[] = [
   { id: 'cone',             label: 'Конус',           icon: '',   key: 'C' },
   { id: 'pyramid',          label: 'Пирамида',        icon: '',   key: 'Y' },
   { id: 'sphere',           label: 'Шар',             icon: '',   key: 'S' },
+  { id: 'triPyramid',       label: 'Пирамида (треуг.)', icon: '', key: '5' },
+  { id: 'hexPyramid',       label: 'Пирамида (шест.)',  icon: '', key: '6' },
   { id: 'obliqueCone',      label: 'Накл. конус',          icon: '', key: '1' },
   { id: 'obliqueBox',       label: 'Накл. параллелепипед', icon: '', key: '2' },
   { id: 'obliqueCylinder',  label: 'Накл. цилиндр',        icon: '', key: '3' },
@@ -41,10 +43,17 @@ const TOOLS: { id: Tool; label: string; icon: string; key: string }[] = [
 
 const SOLIDS = new Set<Tool>([
   'box', 'cylinder', 'cone', 'pyramid', 'sphere',
+  'triPyramid', 'hexPyramid',
   'obliqueCone', 'obliqueBox', 'obliqueCylinder', 'obliquePyramid',
 ]);
 
 const SVG_ICONS = new Set<Tool>([...SOLIDS, 'label']);
+
+const FLAT: Tool[] = ['triangle', 'rect', 'ellipse', 'parallelogram'];
+
+const STRAIGHT_SOLIDS: Tool[] = ['triPyramid', 'pyramid', 'hexPyramid', 'box', 'cylinder', 'cone', 'sphere'];
+
+const OBLIQUE_SOLIDS: Tool[] = ['obliqueCone', 'obliqueBox', 'obliqueCylinder', 'obliquePyramid'];
 
 function rgba(hex: string, a: number) {
   const h = hex.replace('#', '');
@@ -103,14 +112,18 @@ function SolidIcon({ kind }: { kind: string }) {
         <circle cx="8" cy="16" r="2.6" fill="currentColor" stroke="none" />
         <text x="12" y="12" fontSize="11" fill="currentColor" stroke="none">A</text>
       </svg>;
+    case 'triPyramid':
+      return <svg width="18" height="18" viewBox="0 0 24 24">
+        <path {...c} d="M12 3 L6 19 M12 3 L18 19 M6 19 L18 19" />
+        <path {...d} d="M18 19 L12 14 L6 19 M12 3 L12 14" /></svg>;
+    case 'hexPyramid':
+      return <svg width="18" height="18" viewBox="0 0 24 24">
+        <path {...c} d="M12 3 L5 16 M12 3 L8 18 M12 3 L16 18 M12 3 L19 16 M5 16 L8 18 L16 18 L19 16" />
+        <path {...d} d="M19 16 L16 14 L8 14 L5 16 M12 3 L8 14 M12 3 L16 14" /></svg>;
     default:
       return null;
   }
 }
-
-
-
-
 
 export default function Board({ name, role }: { name: string; role: Role }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -140,6 +153,18 @@ export default function Board({ name, role }: { name: string; role: Role }) {
   const [toast, setToast] = useState('');
   const [help, setHelp] = useState(false);
   const [labelText, setLabelText] = useState('');
+  const [flatTool, setFlatTool] = useState<Tool>('triangle');
+  const [flatMenu, setFlatMenu] = useState(false);
+  const [menuPos, setMenuPos] = useState<{ top: number; left: number } | null>(null);
+  const splitRef = useRef<HTMLDivElement | null>(null);
+  const [solidTool, setSolidTool] = useState<Tool>('triPyramid');
+  const [solidMenu, setSolidMenu] = useState(false);
+  const [solidPos, setSolidPos] = useState<{ top: number; left: number } | null>(null);
+  const solidRef = useRef<HTMLDivElement | null>(null);
+  const [obliqueTool, setObliqueTool] = useState<Tool>('obliqueCone');
+  const [obliqueMenu, setObliqueMenu] = useState(false);
+  const [obliquePos, setObliquePos] = useState<{ top: number; left: number } | null>(null);
+  const obliqueRef = useRef<HTMLDivElement | null>(null);
 
   const viewRef = useRef({ zoom, grid, theme });
   viewRef.current = { zoom, grid, theme };
@@ -242,6 +267,31 @@ export default function Board({ name, role }: { name: string; role: Role }) {
       seg(B2.x, B2.y, B1.x, B1.y, true); seg(B1.x, B1.y, F1.x, F1.y, true);
       seg(A.x, A.y, F1.x, F1.y); seg(A.x, A.y, F2.x, F2.y); seg(A.x, A.y, B2.x, B2.y);
       seg(A.x, A.y, B1.x, B1.y, true);
+    } else if (shape === 'triPyramid') {
+      const L = { x: x0 + W * 0.06, y: y1 };          // передняя левая вершина
+      const R = { x: x1 - W * 0.06, y: y1 };          // передняя правая вершина
+      const B = { x: cx, y: y1 - H * 0.30 };          // задняя вершина (в глубине)
+      const S = { x: cx, y: y0 };                     // вершина пирамиды
+      seg(L.x, L.y, R.x, R.y);                        // переднее ребро основания
+      seg(R.x, R.y, B.x, B.y, true);                  // задние рёбра основания — штрих
+      seg(B.x, B.y, L.x, L.y, true);
+      seg(S.x, S.y, L.x, L.y);                        // передние боковые рёбра
+      seg(S.x, S.y, R.x, R.y);
+      seg(S.x, S.y, B.x, B.y, true);                  // заднее боковое ребро — штрих
+    } else if (shape === 'hexPyramid') {
+      const yb = y1 - H * 0.16;
+      const rx = W / 2, ry = H * 0.16;
+      const pts: { x: number; y: number; back: boolean }[] = [];
+      for (let i = 0; i < 6; i++) {
+        const a = (Math.PI / 3) * i;
+        pts.push({ x: cx + rx * Math.cos(a), y: yb + ry * Math.sin(a), back: Math.sin(a) < -0.01 });
+      }
+      for (let i = 0; i < 6; i++) {
+        const p = pts[i], q = pts[(i + 1) % 6];
+        seg(p.x, p.y, q.x, q.y, p.back || q.back);
+      }
+      const S = { x: cx, y: y0 };
+      for (const p of pts) seg(S.x, S.y, p.x, p.y, p.back);
     } else if (shape === 'sphere') {
       const r = Math.min(W, H) / 2, cy = (y0 + y1) / 2;
       ctx.beginPath(); ctx.arc(cx, cy, r, 0, TWO); ctx.stroke();
@@ -463,6 +513,31 @@ export default function Board({ name, role }: { name: string; role: Role }) {
     return () => window.removeEventListener('keydown', onKey);
   }, [redraw]);
 
+  useEffect(() => { if (FLAT.includes(tool)) setFlatTool(tool); }, [tool]);
+
+  useEffect(() => { if (STRAIGHT_SOLIDS.includes(tool)) setSolidTool(tool); }, [tool]);
+
+  useEffect(() => { if (OBLIQUE_SOLIDS.includes(tool)) setObliqueTool(tool); }, [tool]);
+
+  useEffect(() => {
+    if (!flatMenu && !solidMenu && !obliqueMenu) return;
+    const onDown = (e: MouseEvent) => {
+      const t = e.target as Node;
+      if (flatMenu && splitRef.current && !splitRef.current.contains(t)) setFlatMenu(false);
+      if (solidMenu && solidRef.current && !solidRef.current.contains(t)) setSolidMenu(false);
+      if (obliqueMenu && obliqueRef.current && !obliqueRef.current.contains(t)) setObliqueMenu(false);
+    };
+    document.addEventListener('mousedown', onDown);
+    return () => document.removeEventListener('mousedown', onDown);
+  }, [flatMenu, solidMenu, obliqueMenu]);
+
+  useEffect(() => {
+    const onResize = () => { setFlatMenu(false); setSolidMenu(false); setObliqueMenu(false); };
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+
+
   const toWorld = (e: React.PointerEvent): Point => {
     const c = canvasRef.current!;
     const r = c.getBoundingClientRect();
@@ -630,24 +705,133 @@ export default function Board({ name, role }: { name: string; role: Role }) {
         <div className="group">
           <span className="glabel">Инструмент</span>
           <div className="tools">
-            {TOOLS.map((t) => (
-              <button key={t.id} className={tool === t.id ? 'tool on' : 'tool'}
-                      onClick={() => setTool(t.id)} title={`${t.label} (${t.key})`}>
-                {SVG_ICONS.has(t.id) ? <SolidIcon kind={t.id} /> : <span className="tool-ico">{t.icon}</span>}
-              </button>
-            ))}
-          </div>
-        </div>
+            <button className="tool" disabled={!hist.canUndo}
+                    onClick={() => clientRef.current?.publish({ destination: '/app/undo', body: '{}' })}
+                    title="Отменить (Ctrl+Z)">
+              <span className="tool-ico">↩</span><span className="tool-label">Отменить</span>
+            </button>
+            <button className="tool" disabled={!hist.canRedo}
+                    onClick={() => clientRef.current?.publish({ destination: '/app/redo', body: '{}' })}
+                    title="Вернуть (Ctrl+Shift+Z)">
+              <span className="tool-ico">↪</span><span className="tool-label">Вернуть</span>
+            </button>
+            <button className={tool === 'hand' ? 'tool on' : 'tool'}
+                    onClick={() => setTool('hand')} title="Рука (H)">
+              <span className="tool-ico">✋</span><span className="tool-label">Рука</span>
+            </button>
 
-        <div className="group">
-          <span className="glabel">Цвет</span>
-          <div className="swatches">
-            {SWATCHES.map((s) => (
-              <button key={s} className={color === s ? 'swatch on' : 'swatch'}
-                      style={{ background: s }} onClick={() => setColor(s)} title={s} />
+            {TOOLS.filter((t) =>
+              t.id !== 'hand' &&
+              !FLAT.includes(t.id) && !STRAIGHT_SOLIDS.includes(t.id) && !OBLIQUE_SOLIDS.includes(t.id),
+            ).map((t) => (
+              <Fragment key={t.id}>
+                <button className={tool === t.id ? 'tool on' : 'tool'}
+                        onClick={() => setTool(t.id)} title={`${t.label} (${t.key})`}>
+                  {SVG_ICONS.has(t.id) ? <SolidIcon kind={t.id} /> : <span className="tool-ico">{t.icon}</span>}
+                  <span className="tool-label">{t.label}</span>
+                </button>
+
+                {t.id === 'line' && (
+                  <>
+                    {/* плоские фигуры */}
+                    <div className="split" ref={splitRef}>
+                      <button className={FLAT.includes(tool) ? 'tool on' : 'tool'}
+                              onClick={() => setTool(flatTool)}
+                              title={`${TOOLS.find((x) => x.id === flatTool)!.label} (${TOOLS.find((x) => x.id === flatTool)!.key})`}>
+                        <span className="tool-ico">{TOOLS.find((x) => x.id === flatTool)!.icon}</span>
+                        <span className="tool-label">{TOOLS.find((x) => x.id === flatTool)!.label}</span>
+                      </button>
+                      <button className={flatMenu ? 'caret on' : 'caret'}
+                              onClick={() => {
+                                if (flatMenu) { setFlatMenu(false); return; }
+                                const r = splitRef.current!.getBoundingClientRect();
+                                setMenuPos({ top: r.bottom + 6, left: r.left });
+                                setFlatMenu(true);
+                              }}
+                              title="Выбрать плоскую фигуру">▾</button>
+                      {flatMenu && menuPos && (
+                        <div className="menu" style={{ top: menuPos.top, left: menuPos.left }}>
+                          {FLAT.map((id) => {
+                            const m = TOOLS.find((x) => x.id === id)!;
+                            return (
+                              <button key={id}
+                                      className={flatTool === id ? 'menu-item on' : 'menu-item'}
+                                      onClick={() => { setFlatTool(id); setTool(id); setFlatMenu(false); }}>
+                                <span className="menu-ico">{m.icon}</span>{m.label}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* прямые тела */}
+                    <div className="split" ref={solidRef}>
+                      <button className={STRAIGHT_SOLIDS.includes(tool) ? 'tool on' : 'tool'}
+                              onClick={() => setTool(solidTool)}
+                              title={`${TOOLS.find((x) => x.id === solidTool)!.label} (${TOOLS.find((x) => x.id === solidTool)!.key})`}>
+                        <SolidIcon kind={solidTool} />
+                        <span className="tool-label">{TOOLS.find((x) => x.id === solidTool)!.label}</span>
+                      </button>
+                      <button className={solidMenu ? 'caret on' : 'caret'}
+                              onClick={() => {
+                                if (solidMenu) { setSolidMenu(false); return; }
+                                const r = solidRef.current!.getBoundingClientRect();
+                                setSolidPos({ top: r.bottom + 6, left: r.left });
+                                setSolidMenu(true);
+                              }}
+                              title="Выбрать прямое тело">▾</button>
+                      {solidMenu && solidPos && (
+                        <div className="menu" style={{ top: solidPos.top, left: solidPos.left }}>
+                          {STRAIGHT_SOLIDS.map((id) => {
+                            const m = TOOLS.find((x) => x.id === id)!;
+                            return (
+                              <button key={id}
+                                      className={solidTool === id ? 'menu-item on' : 'menu-item'}
+                                      onClick={() => { setSolidTool(id); setTool(id); setSolidMenu(false); }}>
+                                <span className="menu-ico"><SolidIcon kind={id} /></span>{m.label}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* наклонные тела */}
+                    <div className="split" ref={obliqueRef}>
+                      <button className={OBLIQUE_SOLIDS.includes(tool) ? 'tool on' : 'tool'}
+                              onClick={() => setTool(obliqueTool)}
+                              title={`${TOOLS.find((x) => x.id === obliqueTool)!.label} (${TOOLS.find((x) => x.id === obliqueTool)!.key})`}>
+                        <SolidIcon kind={obliqueTool} />
+                        <span className="tool-label">{TOOLS.find((x) => x.id === obliqueTool)!.label}</span>
+                      </button>
+                      <button className={obliqueMenu ? 'caret on' : 'caret'}
+                              onClick={() => {
+                                if (obliqueMenu) { setObliqueMenu(false); return; }
+                                const r = obliqueRef.current!.getBoundingClientRect();
+                                setObliquePos({ top: r.bottom + 6, left: r.left });
+                                setObliqueMenu(true);
+                              }}
+                              title="Выбрать наклонное тело">▾</button>
+                      {obliqueMenu && obliquePos && (
+                        <div className="menu" style={{ top: obliquePos.top, left: obliquePos.left }}>
+                          {OBLIQUE_SOLIDS.map((id) => {
+                            const m = TOOLS.find((x) => x.id === id)!;
+                            return (
+                              <button key={id}
+                                      className={obliqueTool === id ? 'menu-item on' : 'menu-item'}
+                                      onClick={() => { setObliqueTool(id); setTool(id); setObliqueMenu(false); }}>
+                                <span className="menu-ico"><SolidIcon kind={id} /></span>{m.label}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  </>
+                )}
+              </Fragment>
             ))}
-            <input type="color" className="swatch pick" value={color}
-                   onChange={(e) => setColor(e.target.value)} title="Свой цвет" />
           </div>
         </div>
 
@@ -660,6 +844,28 @@ export default function Board({ name, role }: { name: string; role: Role }) {
             placeholder="авто: A, B, C…"
             maxLength={4}
           />
+        </div>
+
+        <div className="group">
+          <span className="glabel">Масштаб · {Math.round(zoom * 100)}%</span>
+          <div className="row">
+            <button className="icon-btn" onClick={() => setZoom((z) => clampZoom(z - 0.2))} title="Отдалить (−)">−</button>
+            <input type="range" min={40} max={300} value={zoom * 100} onChange={(e) => setZoom(clampZoom(+e.target.value / 100))} />
+            <button className="icon-btn" onClick={() => setZoom((z) => clampZoom(z + 0.2))} title="Приблизить (+)">+</button>
+            <button className="icon-btn" onClick={resetView} title="Сбросить вид (0)">⟲</button>
+          </div>
+        </div>
+
+        <div className="group">
+          <span className="glabel">Цвет</span>
+          <div className="swatches">
+            {SWATCHES.map((s) => (
+              <button key={s} className={color === s ? 'swatch on' : 'swatch'}
+                      style={{ background: s }} onClick={() => setColor(s)} title={s} />
+            ))}
+            <input type="color" className="swatch pick" value={color}
+                  onChange={(e) => setColor(e.target.value)} title="Свой цвет" />
+          </div>
         </div>
 
         <div className="group">
@@ -685,25 +891,9 @@ export default function Board({ name, role }: { name: string; role: Role }) {
           </div>
         </div>
 
-        <div className="group">
-          <span className="glabel">Масштаб · {Math.round(zoom * 100)}%</span>
-          <div className="row">
-            <button className="icon-btn" onClick={() => setZoom((z) => clampZoom(z - 0.2))} title="Отдалить (−)">−</button>
-            <input type="range" min={40} max={300} value={zoom * 100} onChange={(e) => setZoom(clampZoom(+e.target.value / 100))} />
-            <button className="icon-btn" onClick={() => setZoom((z) => clampZoom(z + 0.2))} title="Приблизить (+)">+</button>
-            <button className="icon-btn" onClick={resetView} title="Сбросить вид (0)">⟲</button>
-          </div>
-        </div>
-
         <div className="group actions">
           <button className="ghost" onClick={saveBoard} title="Сохранить доску в файл на компьютер">💾 Сохранить</button>
           <button className="ghost" onClick={() => fileRef.current?.click()} title="Открыть доску из файла и продолжить">📂 Открыть</button>
-          <button className="ghost" disabled={!hist.canUndo}
-                  onClick={() => clientRef.current?.publish({ destination: '/app/undo', body: '{}' })}
-                  title="Отменить (Ctrl+Z)">↩ Undo</button>
-          <button className="ghost" disabled={!hist.canRedo}
-                  onClick={() => clientRef.current?.publish({ destination: '/app/redo', body: '{}' })}
-                  title="Вернуть (Ctrl+Shift+Z)">↪ Redo</button>
           <button className="ghost" onClick={exportPng} title="Сохранить как PNG">⬇ PNG</button>
           <button className={armClear ? 'danger arm' : 'danger'} onClick={doClear}>
             {armClear ? 'Точно стереть?' : '🗑 Очистить'}
